@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { LayoutDashboard, Sparkles } from 'lucide-react'
 import { clearAllResponses, deleteForm, saveForm } from '@/app/actions/forms'
@@ -61,6 +61,16 @@ export const AdminWorkspace = (props: AdminWorkspaceProps) => {
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [responses, setResponses] = useState<FormResponseSummary[]>(attrs.initialData.responses)
+
+  useEffect(() => {
+    const refreshInterval = window.setInterval(() => router.refresh(), 5000)
+    return () => window.clearInterval(refreshInterval)
+  }, [router])
+
+  useEffect(() => {
+    setForms(attrs.initialData.forms)
+    setResponses(attrs.initialData.responses)
+  }, [attrs.initialData.forms, attrs.initialData.responses])
 
   const applyDraft = (next: FormRecord) => {
     setDraft(next)
@@ -246,6 +256,36 @@ export const AdminWorkspace = (props: AdminWorkspaceProps) => {
             onCancelDelete={() => setConfirmingDelete(false)}
             onConfirmDelete={handleDelete}
           />
+          {draft.fields.filter((field) => field.type === 'number' && field.correctAnswer !== undefined && field.correctAnswer !== '').map((field) => {
+            const target = Number(field.correctAnswer)
+            const ranked = responses
+              .filter((response) => response.formId === draft.id && Number.isFinite(Number(response.answers[field.id])) && response.answers[field.id] !== '')
+              .map((response) => ({ response, value: Number(response.answers[field.id]), distance: Math.abs(Number(response.answers[field.id]) - target) }))
+              .sort((first, second) => first.distance - second.distance)
+            return (
+              <section key={field.id} className="rounded-2xl border border-border bg-card p-6" aria-live="polite">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-xs uppercase tracking-[.16em] text-accent">Más cerca gana</p>
+                    <h2 className="mt-1 text-xl font-medium">{field.label}</h2>
+                  </div>
+                  <p className="text-sm text-muted-foreground">Objetivo: <strong className="text-foreground">{target.toLocaleString('es-CL')}</strong> · {ranked.length} respuestas · actualización cada 5 s</p>
+                </div>
+                {ranked.length === 0 ? (
+                  <p className="mt-5 text-sm text-muted-foreground">Aún no hay respuestas numéricas.</p>
+                ) : (
+                  <ol className="mt-5 divide-y divide-border">
+                    {ranked.slice(0, 10).map(({ response, value, distance }, index) => (
+                      <li key={response.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+                        <span><strong className="mr-3 text-accent">{index + 1}.</strong>{response.answers.nombre || response.answers.name || `Participante ${responses.filter((item) => item.formId === draft.id).findIndex((item) => item.id === response.id) + 1}`}</span>
+                        <span className="text-right tabular-nums">{value.toLocaleString('es-CL')} <span className="text-muted-foreground">· diferencia {distance.toLocaleString('es-CL')}</span></span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </section>
+            )
+          })}
         </div>
       </section>
     </main>

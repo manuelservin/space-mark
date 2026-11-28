@@ -87,6 +87,16 @@ export default function SurveyForm(props: SurveyFormProps) {
                   value={answers[field.id] ?? ''}
                   onChange={(event) => setAnswers({ ...answers, [field.id]: event.target.value })}
                 />
+              ) : field.type === 'number' ? (
+                <input
+                  required
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  className="w-full rounded-xl border border-border bg-card p-4 outline-none focus:border-accent"
+                  value={answers[field.id] ?? ''}
+                  onChange={(event) => setAnswers({ ...answers, [field.id]: event.target.value })}
+                />
               ) : field.type === 'select' ? (
                 <select
                   required

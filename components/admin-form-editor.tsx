@@ -145,6 +145,7 @@ export const AdminFormEditor = (props: AdminFormEditorProps) => {
                 >
                   <option value="text">Texto</option>
                   <option value="textarea">Párrafo</option>
+                  <option value="number">Número</option>
                   <option value="select">Selección</option>
                 </select>
                 <button
@@ -156,7 +157,20 @@ export const AdminFormEditor = (props: AdminFormEditorProps) => {
                   <Trash2 size={16} />
                 </button>
               </div>
-              {field.type === 'select' ? (
+              {field.type === 'number' ? (
+                <label className="block text-xs text-muted-foreground">
+                  Respuesta correcta (opcional; activa el ranking de cercanía)
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    className="mt-2 w-full rounded-lg border border-border bg-card p-2 text-sm text-foreground outline-none"
+                    value={field.correctAnswer ?? ''}
+                    onChange={(event) => attrs.onFields(replaceField(attrs.form.fields, field.id, { correctAnswer: event.target.value }))}
+                    placeholder="Ej. 125600"
+                  />
+                </label>
+              ) : field.type === 'select' ? (
                 <label className="block text-xs text-muted-foreground">
                   Opciones (una por línea)
                   <textarea
