@@ -45,6 +45,25 @@ const findForm = (forms: FormRecord[], id: string | null): FormRecord => {
   return match
 }
 
+const getRespondentName = (response: FormResponseSummary, fields: FormField[]) => {
+  const normalizedFields = fields.map((field) => {
+    const label = `${field.label} ${field.id}`.toLowerCase()
+      .replaceAll('á', 'a').replaceAll('é', 'e').replaceAll('í', 'i').replaceAll('ó', 'o').replaceAll('ú', 'u')
+      .replace(/[^a-z0-9 ]/g, ' ')
+    return { field, label }
+  })
+  const getValue = (field: FormField | undefined) => field === undefined ? '' : response.answers[field.id]?.trim() ?? ''
+  const fullNameField = normalizedFields.find(({ label }) => label.includes('nombre completo') || label.includes('nombre y apellido') || label.includes('nombre y apellidos') || label.includes('full name') || label.includes('complete name'))
+  const fullName = getValue(fullNameField?.field)
+  if (fullName) return fullName
+
+  const firstNameField = normalizedFields.find(({ label }) => label.split(' ').some((word) => ['nombre', 'name', 'given'].includes(word)) || label.includes('first name'))
+  const lastNameField = normalizedFields.find(({ label }) => label.split(' ').some((word) => ['apellido', 'apellidos', 'surname'].includes(word)) || label.includes('last name'))
+  const firstName = getValue(firstNameField?.field)
+  const lastName = getValue(lastNameField?.field)
+  return [firstName, lastName].filter(Boolean).join(' ') || 'Nombre no indicado'
+}
+
 export const AdminWorkspace = (props: AdminWorkspaceProps) => {
   const attrs = {
     ...DEFAULT_PROPS,
@@ -277,7 +296,7 @@ export const AdminWorkspace = (props: AdminWorkspaceProps) => {
                   <ol className="mt-5 divide-y divide-border">
                     {ranked.slice(0, 10).map(({ response, value, distance }, index) => (
                       <li key={response.id} className="flex items-center justify-between gap-4 py-3 text-sm">
-                        <span><strong className="mr-3 text-accent">{index + 1}.</strong>{response.answers.nombre || response.answers.name || `Participante ${responses.filter((item) => item.formId === draft.id).findIndex((item) => item.id === response.id) + 1}`}</span>
+                        <span><strong className="mr-3 text-accent">{index + 1}.</strong>{getRespondentName(response, draft.fields)}</span>
                         <span className="text-right tabular-nums">{value.toLocaleString('es-CL')} <span className="text-muted-foreground">· diferencia {distance.toLocaleString('es-CL')}</span></span>
                       </li>
                     ))}
