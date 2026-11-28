@@ -8,7 +8,7 @@ import { getAuth } from '@/lib/auth'
 import { getDb, rethrowDatabaseError } from '@/lib/db'
 import { formResponses, forms } from '@/lib/db/schema'
 import { parseAnswers } from '@/lib/forms/parse-answers'
-import { toFormRecord } from '@/lib/forms/parse-fields'
+import { parseFormFields, toFormRecord } from '@/lib/forms/parse-fields'
 import type { FormField, FormRecord, FormResponseRecord, FormResponseSummary, PublishedFormSummary } from '@/lib/forms/types'
 
 const revalidateFormPaths = () => {
@@ -38,6 +38,9 @@ const validateFormInput = (input: { title: string; fields: FormField[] }) => {
     }
     if (field.type === 'select' && field.options.length === 0) {
       throw new Error(`La pregunta "${field.label}" es de selección y no tiene opciones.`)
+    }
+    if (field.type === 'number' && field.correctAnswer !== undefined && !Number.isFinite(Number(field.correctAnswer))) {
+      throw new Error(`La respuesta correcta de "${field.label}" debe ser numérica.`)
     }
   })
 }
@@ -85,9 +88,19 @@ export const deleteForm = async (id: string) => {
 }
 
 export const submitResponse = async (formId: string, answers: Record<string, string>) => {
-  const form = await getDb().select({ id: forms.id }).from(forms).where(and(eq(forms.id, formId), eq(forms.published, true))).limit(1)
+  const form = await getDb().select({ fields: forms.fields }).from(forms).where(and(eq(forms.id, formId), eq(forms.published, true))).limit(1)
   if (form.length === 0) {
     throw new Error('La encuesta no está disponible.')
+  }
+  const fields = parseFormFields(form[0].fields)
+  for (const field of fields) {
+    const answer = answers[field.id]
+    if (typeof answer !== 'string' || answer.trim().length === 0) {
+      throw new Error(`Completa la pregunta "${field.label}".`)
+    }
+    if (field.type === 'number' && !Number.isFinite(Number(answer))) {
+      throw new Error(`La respuesta de "${field.label}" debe ser numérica.`)
+    }
   }
   await getDb().insert(formResponses).values({ id: randomUUID(), formId, answers })
   revalidatePath('/admin')
@@ -97,10 +110,13 @@ export const submitResponse = async (formId: string, answers: Record<string, str
 export const getAdminData = async (): Promise<{ forms: FormRecord[]; responses: FormResponseSummary[] }> => {
   await requireAdmin()
   const allForms = await getDb().select().from(forms).orderBy(desc(forms.updatedAt))
-  const responses = await getDb().select({
-    id: formResponses.id,
-    formId: formResponses.formId,
-  }).from(formResponses).orderBy(desc(formResponses.createdAt))
+  const responseRows = await getDb().select().from(formResponses).orderBy(desc(formResponses.createdAt))
+  const responses: FormResponseSummary[] = responseRows.map((row) => ({
+    id: row.id,
+    formId: row.formId,
+    answers: parseAnswers(row.answers),
+    createdAt: row.createdAt,
+  }))
   return {
     forms: allForms.map((row) => toFormRecord(row)),
     responses,

@@ -1,6 +1,6 @@
 import type { FieldType, FormField, FormRecord } from '@/lib/forms/types'
 
-const FIELD_TYPES: FieldType[] = ['text', 'textarea', 'select']
+const FIELD_TYPES: FieldType[] = ['text', 'textarea', 'select', 'number']
 
 const isFieldType = (value: unknown): value is FieldType => {
   return FIELD_TYPES.some((type) => type === value)
@@ -35,11 +35,13 @@ export const parseFormFields = (value: unknown): FormField[] => {
       options = record.options
     }
 
+    const correctAnswer = typeof record.correctAnswer === 'string' ? record.correctAnswer : undefined
     return {
       id: record.id,
       label: record.label,
       type: record.type,
       options,
+      ...(correctAnswer === undefined ? {} : { correctAnswer }),
     }
   })
 }
